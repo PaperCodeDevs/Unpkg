@@ -1,8 +1,9 @@
-package lua
+package decomp
 
 import (
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/ident"
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
@@ -56,7 +57,7 @@ func (c *gen) call(in parse.Ins, code byte, tail bool, pc int) {
 func methodCall(fn string, args []string) string {
 	if len(args) > 0 {
 		obj, meth, ok := splitDot(fn)
-		if ok && obj == args[0] && isIdent(meth) {
+		if ok && obj == args[0] && ident.Is(meth) {
 			rest := strings.Join(args[1:], ", ")
 			return obj + ":" + meth + "(" + rest + ")"
 		}

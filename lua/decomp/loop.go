@@ -1,18 +1,20 @@
-package lua
+package decomp
 
 import (
+	"github.com/PaperCodeDevs/Unpkg/lua/compare"
+	"github.com/PaperCodeDevs/Unpkg/lua/scan"
 	"github.com/PaperCodeDevs/Unpkg/op"
 )
 
 func (c *gen) tryWhile(pc, to int) int {
-	if c.opAt(pc) != op.OpJMP || pc+1 >= to || !isLoop(c.opAt(pc+1)) {
+	if c.opAt(pc) != op.OpJMP || pc+1 >= to || !scan.IsLoop(c.opAt(pc+1)) {
 		return -1
 	}
 	condPC := c.skipNoise(c.dest(pc), to)
 	if condPC <= pc+2 || condPC+1 >= to {
 		return -1
 	}
-	if !isCmp(c.opAt(condPC)) || c.opAt(condPC+1) != op.OpJMP {
+	if !compare.Is(c.opAt(condPC)) || c.opAt(condPC+1) != op.OpJMP {
 		return -1
 	}
 	back := c.dest(condPC + 1)
@@ -26,7 +28,7 @@ func (c *gen) tryWhile(pc, to int) int {
 	if after > to {
 		after = to
 	}
-	cond := invert(c.cmp(c.opAt(condPC), c.p.Ins[condPC]))
+	cond := compare.Invert(c.cmp(c.opAt(condPC), c.p.Ins[condPC]))
 	c.line("while %s do", cond)
 	c.indent++
 	c.body(pc+2, condPC)
@@ -40,7 +42,7 @@ func (c *gen) tryLoop(pc, to int) int {
 	if n := c.emitLoop(pc, pc, to); n >= 0 {
 		return n
 	}
-	if isLoop(c.opAt(pc)) {
+	if scan.IsLoop(c.opAt(pc)) {
 		return -1
 	}
 	lim := pc + 64
@@ -48,7 +50,7 @@ func (c *gen) tryLoop(pc, to int) int {
 		lim = to
 	}
 	for l := pc + 1; l < lim; l++ {
-		if c.skip[l] || !isLoop(c.opAt(l)) {
+		if c.skip[l] || !scan.IsLoop(c.opAt(l)) {
 			continue
 		}
 		if n := c.emitLoop(pc, l, to); n >= 0 {
@@ -59,7 +61,7 @@ func (c *gen) tryLoop(pc, to int) int {
 }
 
 func (c *gen) emitLoop(header, l, to int) int {
-	if !isLoop(c.opAt(l)) || c.skip[l] {
+	if !scan.IsLoop(c.opAt(l)) || c.skip[l] {
 		return -1
 	}
 	after := c.dest(l)
@@ -81,7 +83,7 @@ func (c *gen) emitLoop(header, l, to int) int {
 			continue
 		}
 		backPC = i
-		if i > 0 && isCmp(c.opAt(i-1)) {
+		if i > 0 && compare.Is(c.opAt(i-1)) {
 			condPC = i - 1
 		}
 		break

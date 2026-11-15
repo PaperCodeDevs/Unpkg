@@ -1,16 +1,22 @@
-package lua
+package decomp
 
 import (
+	"strconv"
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/compare"
+	"github.com/PaperCodeDevs/Unpkg/lua/lit"
+	"github.com/PaperCodeDevs/Unpkg/lua/noise"
+	"github.com/PaperCodeDevs/Unpkg/lua/scan"
 	"github.com/PaperCodeDevs/Unpkg/op"
+	"github.com/PaperCodeDevs/Unpkg/parse"
 )
 
 func (c *gen) tryIf(pc, to int) int {
-	if !isCmp(c.opAt(pc)) || pc+1 >= to || c.opAt(pc+1) != op.OpJMP {
+	if !compare.Is(c.opAt(pc)) || pc+1 >= to || c.opAt(pc+1) != op.OpJMP {
 		return -1
 	}
-	if !cmpOK(c.p, c.p.Ins[pc], c.opAt(pc)) {
+	if !noise.CmpOK(c.p, c.p.Ins[pc], c.opAt(pc)) {
 		return -1
 	}
 	tgt := c.dest(pc + 1)
@@ -58,7 +64,7 @@ func (c *gen) emitBranch(kw string, pc, tgt, to int) int {
 	c.out.WriteString(thenSrc)
 	if after > tgt {
 		elsePC := c.skipNoise(tgt, after)
-		if elsePC+1 < after && isCmp(c.opAt(elsePC)) && c.opAt(elsePC+1) == op.OpJMP && !logicJump(c.d, c.p, elsePC) {
+		if elsePC+1 < after && compare.Is(c.opAt(elsePC)) && c.opAt(elsePC+1) == op.OpJMP && !scan.LogicJump(c.d, c.p, elsePC) {
 			etgt := c.dest(elsePC + 1)
 			if etgt > elsePC+2 && etgt <= after && !c.whileHead(elsePC, etgt, after) {
 				end := c.emitBranch("elseif", elsePC, etgt, after)
@@ -84,10 +90,10 @@ func (c *gen) thenJoin(pc, tgt, to int) (int, int) {
 	if last < pc+2 || last >= len(c.p.Ins) || c.opAt(last) != op.OpJMP {
 		return tgt, tgt
 	}
-	if last > 0 && isCmp(c.opAt(last-1)) {
+	if last > 0 && compare.Is(c.opAt(last-1)) {
 		return tgt, tgt
 	}
-	if isIter(c.opAt(tgt)) {
+	if scan.IsIter(c.opAt(tgt)) {
 		return tgt, tgt
 	}
 	dest := c.dest(last)
@@ -106,7 +112,7 @@ func (c *gen) thenJoin(pc, tgt, to int) (int, int) {
 func (c *gen) jumpPastOuter(pc, dest int) bool {
 	n := len(c.p.Ins)
 	for e := 0; e+1 < pc; e++ {
-		if !isCmp(c.opAt(e)) || c.opAt(e+1) != op.OpJMP {
+		if !compare.Is(c.opAt(e)) || c.opAt(e+1) != op.OpJMP {
 			continue
 		}
 		te := c.dest(e + 1)
@@ -122,7 +128,7 @@ func (c *gen) jumpPastOuter(pc, dest int) bool {
 
 func (c *gen) loopExit(pc, dest int) bool {
 	for i := 0; i < pc && i < len(c.p.Ins); i++ {
-		if isLoop(c.opAt(i)) && c.dest(i) == dest {
+		if scan.IsLoop(c.opAt(i)) && c.dest(i) == dest {
 			return true
 		}
 	}
@@ -131,7 +137,7 @@ func (c *gen) loopExit(pc, dest int) bool {
 
 func (c *gen) whileHead(pc, tgt, after int) bool {
 	for l := pc + 2; l < tgt && l < after; l++ {
-		if !isLoop(c.opAt(l)) {
+		if !scan.IsLoop(c.opAt(l)) {
 			continue
 		}
 		ld := c.dest(l)
@@ -153,4 +159,58 @@ func (c *gen) whileHead(pc, tgt, after int) bool {
 		}
 	}
 	return false
+}
+
+func (c *gen) cmp(code byte, in parse.Ins) string {
+	l, r := c.get(int(in.A)), c.get(int(in.D))
+	switch code {
+	case op.OpISLT:
+		return compare.Order("<", l, r)
+	case op.OpISGE:
+		return compare.Order(">=", l, r)
+	case op.OpISLE:
+		return compare.Order("<=", l, r)
+	case op.OpISGT:
+		return compare.Order(">", l, r)
+	case op.OpISEQV:
+		return l + " == " + r
+	case op.OpISNEV:
+		return l + " ~= " + r
+	case op.OpISEQS:
+		return l + " == " + c.gcstr(in.D, in.C)
+	case op.OpISNES:
+		return l + " ~= " + c.gcstr(in.D, in.C)
+	case op.OpISEQN:
+		return l + " == " + c.numAD(in.D, in.C)
+	case op.OpISNEN:
+		return l + " ~= " + c.numAD(in.D, in.C)
+	case op.OpISEQP:
+		return l + " == " + lit.Pri(in.D)
+	case op.OpISNEP:
+		return l + " ~= " + lit.Pri(in.D)
+	case op.OpIST:
+		return r
+	case op.OpISF:
+		return "not " + r
+	case op.OpISTC:
+		c.set(int(in.A), r)
+		return r
+	case op.OpISFC:
+		c.set(int(in.A), r)
+		return "not " + r
+	default:
+		return "true"
+	}
+}
+
+func (c *gen) numD(d uint16) string {
+	k, ok := c.p.Num(d)
+	if !ok {
+		return "n" + strconv.Itoa(int(d))
+	}
+	return lit.Num(k)
+}
+
+func (c *gen) numAD(d uint16, cc byte) string {
+	return c.numD(c.p.NumKey(d, cc))
 }

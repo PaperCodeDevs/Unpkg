@@ -1,9 +1,10 @@
-package lua
+package disasm
 
 import (
 	"fmt"
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/lit"
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
@@ -45,11 +46,11 @@ func disasmProto(b *strings.Builder, d *parse.Dump, p *parse.Proto, depth int) {
 			extra := ""
 			if code == op.OpKSTR || code == op.OpGGET || code == op.OpGSET {
 				if s := p.StrC(in.D, in.C); s != "" {
-					extra = " ; " + quote(s)
+					extra = " ; " + lit.Quote(s)
 				}
 			} else if code == op.OpTGETS || code == op.OpTSETS {
 				if s := p.Str(uint16(in.C)); s != "" {
-					extra = " ; " + quote(s)
+					extra = " ; " + lit.Quote(s)
 				}
 			}
 			fmt.Fprintf(b, "%s%04d  %-6s %d %d%s\n", pad, pc, name, in.A, in.D, extra)

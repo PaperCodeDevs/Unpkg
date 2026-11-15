@@ -1,9 +1,13 @@
-package lua
+package audit
 
 import (
 	"fmt"
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/compare"
+	"github.com/PaperCodeDevs/Unpkg/lua/lit"
+	"github.com/PaperCodeDevs/Unpkg/lua/noise"
+	"github.com/PaperCodeDevs/Unpkg/lua/scan"
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
@@ -91,7 +95,7 @@ func Audit(d *parse.Dump, src string) Cover {
 			}
 		}
 		for pc, in := range p.Ins {
-			if skipIns(d, p, in, pc) {
+			if noise.Skip(d, p, in, pc) {
 				continue
 			}
 			if op.Norm(d.Version, in.Op) != op.OpTDUP {
@@ -115,7 +119,7 @@ func Audit(d *parse.Dump, src string) Cover {
 			cov.NeedTab++
 			okn := false
 			for _, n := range needles {
-				if strings.Contains(src, n) || strings.Contains(src, quote(n)) {
+				if strings.Contains(src, n) || strings.Contains(src, lit.Quote(n)) {
 					okn = true
 					break
 				}
@@ -155,13 +159,13 @@ func walkProto(p *parse.Proto, fn func(*parse.Proto)) {
 func protoHasElse(d *parse.Dump, p *parse.Proto) bool {
 	n := len(p.Ins)
 	for pc := 0; pc+1 < n; pc++ {
-		if skipIns(d, p, p.Ins[pc], pc) {
+		if noise.Skip(d, p, p.Ins[pc], pc) {
 			continue
 		}
-		if !isCmp(op.Norm(d.Version, p.Ins[pc].Op)) {
+		if !compare.Is(op.Norm(d.Version, p.Ins[pc].Op)) {
 			continue
 		}
-		if logicJump(d, p, pc) {
+		if scan.LogicJump(d, p, pc) {
 			continue
 		}
 		if op.Norm(d.Version, p.Ins[pc+1].Op) != op.OpJMP {
@@ -181,10 +185,10 @@ func protoHasElse(d *parse.Dump, p *parse.Proto) bool {
 		if op.Norm(d.Version, p.Ins[last].Op) != op.OpJMP {
 			continue
 		}
-		if tgt < n && isIter(op.Norm(d.Version, p.Ins[tgt].Op)) {
+		if tgt < n && scan.IsIter(op.Norm(d.Version, p.Ins[tgt].Op)) {
 			continue
 		}
-		if last > 0 && isCmp(op.Norm(d.Version, p.Ins[last-1].Op)) {
+		if last > 0 && compare.Is(op.Norm(d.Version, p.Ins[last-1].Op)) {
 			continue
 		}
 		after := last + 1 + p.Ins[last].J()
@@ -198,7 +202,7 @@ func protoHasElse(d *parse.Dump, p *parse.Proto) bool {
 func elseSpill(d *parse.Dump, p *parse.Proto, pc, tgt int) bool {
 	n := len(p.Ins)
 	for e := 0; e+1 < pc; e++ {
-		if !isCmp(op.Norm(d.Version, p.Ins[e].Op)) {
+		if !compare.Is(op.Norm(d.Version, p.Ins[e].Op)) {
 			continue
 		}
 		if op.Norm(d.Version, p.Ins[e+1].Op) != op.OpJMP {
@@ -215,61 +219,10 @@ func elseSpill(d *parse.Dump, p *parse.Proto, pc, tgt int) bool {
 	return false
 }
 
-func protoHasLoop(d *parse.Dump, p *parse.Proto) bool {
-	n := len(p.Ins)
-	for pc, in := range p.Ins {
-		if skipIns(d, p, in, pc) {
-			continue
-		}
-		if !isLoop(op.Norm(d.Version, in.Op)) {
-			continue
-		}
-		after := pc + 1 + in.J()
-		if after <= pc+2 || after > n {
-			continue
-		}
-		if loopBack(p, d.Version, pc, after) {
-			return true
-		}
-		lim := pc
-		if lim > 64 {
-			lim = pc - 64
-		} else {
-			lim = 0
-		}
-		for h := lim; h <= pc; h++ {
-			if loopBack(p, d.Version, h, after) && loopBackTo(p, d.Version, pc, after, h) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func loopBack(p *parse.Proto, ver byte, header, after int) bool {
-	return loopBackTo(p, ver, header, after, header)
-}
-
-func loopBackTo(p *parse.Proto, ver byte, l, after, header int) bool {
-	if l+1 >= after || after > len(p.Ins) {
-		return false
-	}
-	for i := after - 1; i > l; i-- {
-		if op.Norm(ver, p.Ins[i].Op) != op.OpJMP {
-			continue
-		}
-		d := i + 1 + p.Ins[i].J()
-		if d >= header && d <= l {
-			return true
-		}
-	}
-	return false
-}
-
 func protoHasForIn(d *parse.Dump, p *parse.Proto) bool {
 	n := len(p.Ins)
 	for pc, in := range p.Ins {
-		if skipIns(d, p, in, pc) {
+		if noise.Skip(d, p, in, pc) {
 			continue
 		}
 		code := op.Norm(d.Version, in.Op)
@@ -277,10 +230,10 @@ func protoHasForIn(d *parse.Dump, p *parse.Proto) bool {
 			continue
 		}
 		for i := pc + 1; i < n; i++ {
-			if skipIns(d, p, p.Ins[i], i) {
+			if noise.Skip(d, p, p.Ins[i], i) {
 				continue
 			}
-			if !isIterL(op.Norm(d.Version, p.Ins[i].Op)) {
+			if !scan.IsIterL(op.Norm(d.Version, p.Ins[i].Op)) {
 				continue
 			}
 			back := i + 1 + p.Ins[i].J()

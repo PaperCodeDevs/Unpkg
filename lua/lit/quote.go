@@ -1,4 +1,4 @@
-package lua
+package lit
 
 import (
 	"strconv"
@@ -7,7 +7,7 @@ import (
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
 
-func quote(s string) string {
+func Quote(s string) string {
 	var r strings.Builder
 	r.WriteByte('\'')
 	for i := 0; i < len(s); i++ {
@@ -36,7 +36,7 @@ func quote(s string) string {
 	return r.String()
 }
 
-func pri(d uint16) string {
+func Pri(d uint16) string {
 	switch d {
 	case 0:
 		return "nil"
@@ -49,11 +49,11 @@ func pri(d uint16) string {
 	}
 }
 
-func shortInt(d uint16) string {
+func ShortInt(d uint16) string {
 	return strconv.Itoa(int(int16(d)))
 }
 
-func numLit(k parse.KNum) string {
+func Num(k parse.KNum) string {
 	if k.IsInt {
 		return strconv.Itoa(int(k.I))
 	}

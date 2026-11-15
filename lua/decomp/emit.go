@@ -1,10 +1,12 @@
-package lua
+package decomp
 
 import (
 	"fmt"
 	"strconv"
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/ident"
+	"github.com/PaperCodeDevs/Unpkg/lua/lit"
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
@@ -127,7 +129,7 @@ func (c *gen) bindParams() {
 		c.loc = map[int]string{}
 	}
 	for i := 0; i < int(c.p.Params); i++ {
-		if n := c.p.SlotName(i, 0); okName(n) {
+		if n := c.p.SlotName(i, 0); ident.Valid(n) {
 			c.set(i, n)
 			c.loc[i] = n
 			continue
@@ -148,7 +150,7 @@ func (c *gen) storeNamed(slot, pc int, expr string, tnew bool) {
 	}
 	name := c.freshName(slot, pc, tnew)
 	prev := c.loc[slot]
-	if prev != "" && okName(prev) && !c.varStartsAt(name, pc) {
+	if prev != "" && ident.Valid(prev) && !c.varStartsAt(name, pc) {
 		c.line("%s = %s", prev, expr)
 		c.set(slot, prev)
 		return
@@ -167,7 +169,7 @@ func (c *gen) storeN(slots []int, pc int, expr string) {
 	for i, slot := range slots {
 		name := c.localName(slot, pc)
 		prev := c.loc[slot]
-		if prev != "" && okName(prev) && !c.varStartsAt(name, pc) {
+		if prev != "" && ident.Valid(prev) && !c.varStartsAt(name, pc) {
 			names[i] = prev
 		} else {
 			names[i] = name
@@ -192,7 +194,7 @@ func (c *gen) localName(slot, pc int) string {
 func (c *gen) freshName(slot, pc int, tnew bool) string {
 	cur := c.get(slot)
 	try := func(n string) string {
-		if !okName(n) || n == cur {
+		if !ident.Valid(n) || n == cur {
 			return ""
 		}
 		if c.nameTaken(n, slot) {
@@ -266,17 +268,17 @@ func (c *gen) gcstr(d uint16, cc byte) string {
 	if s == "" {
 		return "k" + strconv.Itoa(int(key))
 	}
-	return quote(s)
+	return lit.Quote(s)
 }
 
 func (c *gen) gcname(d uint16, cc byte) string {
 	key := c.p.GCKey(d, cc)
 	s := c.p.Str(key)
-	if s != "" && isIdent(s) {
+	if s != "" && ident.Is(s) {
 		return s
 	}
 	if s != "" {
-		return "_G[" + quote(s) + "]"
+		return "_G[" + lit.Quote(s) + "]"
 	}
 	return "_G[k" + strconv.Itoa(int(key)) + "]"
 }

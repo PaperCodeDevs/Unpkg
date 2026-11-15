@@ -1,8 +1,10 @@
-package lua
+package audit
 
 import (
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/ident"
+	"github.com/PaperCodeDevs/Unpkg/lua/noise"
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
@@ -22,7 +24,7 @@ func countBadOp(src string) int {
 				head = rest[:in]
 			}
 			for _, part := range strings.Split(head, ",") {
-				if !okName(strings.TrimSpace(part)) {
+				if !ident.Valid(strings.TrimSpace(part)) {
 					n++
 				}
 			}
@@ -92,7 +94,7 @@ func protoHasMethod(d *parse.Dump, p *parse.Proto) bool {
 	n := len(p.Ins)
 	for pc := 0; pc+3 < n; pc++ {
 		in0 := p.Ins[pc]
-		if skipIns(d, p, in0, pc) || skipIns(d, p, p.Ins[pc+1], pc+1) || skipIns(d, p, p.Ins[pc+2], pc+2) || skipIns(d, p, p.Ins[pc+3], pc+3) {
+		if noise.Skip(d, p, in0, pc) || noise.Skip(d, p, p.Ins[pc+1], pc+1) || noise.Skip(d, p, p.Ins[pc+2], pc+2) || noise.Skip(d, p, p.Ins[pc+3], pc+3) {
 			continue
 		}
 		if op.Norm(d.Version, in0.Op) != op.OpTGETS {
@@ -113,7 +115,7 @@ func protoHasMethod(d *parse.Dump, p *parse.Proto) bool {
 		if int(in2.A) != a || int(in2.B) != a {
 			continue
 		}
-		if !isIdent(p.Str(uint16(in2.C))) {
+		if !ident.Is(p.Str(uint16(in2.C))) {
 			continue
 		}
 		in3 := p.Ins[pc+3]

@@ -1,4 +1,4 @@
-package lua
+package noise
 
 import (
 	"github.com/PaperCodeDevs/Unpkg/op"

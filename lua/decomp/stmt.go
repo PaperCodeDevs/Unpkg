@@ -1,9 +1,13 @@
-package lua
+package decomp
 
 import (
 	"strconv"
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/compare"
+	"github.com/PaperCodeDevs/Unpkg/lua/ident"
+	"github.com/PaperCodeDevs/Unpkg/lua/lit"
+	"github.com/PaperCodeDevs/Unpkg/lua/noise"
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
@@ -14,7 +18,7 @@ func (c *gen) stmt(in parse.Ins, code byte, pc int) {
 		c.line("return")
 		return
 	}
-	if skipIns(c.d, c.p, in, pc) {
+	if noise.Skip(c.d, c.p, in, pc) {
 		return
 	}
 	if skipStmt(code) {
@@ -34,11 +38,11 @@ func (c *gen) stmt(in parse.Ins, code byte, pc int) {
 	case op.OpKSTR:
 		c.set(a, c.gcstr(in.D, in.C))
 	case op.OpKSHORT:
-		c.set(a, shortInt(in.D))
+		c.set(a, lit.ShortInt(in.D))
 	case op.OpKNUM:
 		c.set(a, c.numAD(in.D, in.C))
 	case op.OpKPRI:
-		c.set(a, pri(in.D))
+		c.set(a, lit.Pri(in.D))
 	case op.OpKNIL:
 		for i := a; i <= int(in.D); i++ {
 			c.set(i, "nil")
@@ -52,7 +56,7 @@ func (c *gen) stmt(in parse.Ins, code byte, pc int) {
 	case op.OpUSETN:
 		c.line("%s = %s", c.uv(a), c.numAD(in.D, in.C))
 	case op.OpUSETP:
-		c.line("%s = %s", c.uv(a), pri(in.D))
+		c.line("%s = %s", c.uv(a), lit.Pri(in.D))
 	case op.OpFNEW:
 		ch := c.p.FNew(in.D, in.C)
 		if ch == nil {
@@ -151,7 +155,7 @@ func (c *gen) stmt(in parse.Ins, code byte, pc int) {
 }
 
 func skipStmt(code byte) bool {
-	if isCmp(code) {
+	if compare.Is(code) {
 		return true
 	}
 	switch code {
@@ -184,10 +188,10 @@ func (c *gen) binop(code byte) string {
 }
 
 func (c *gen) idx(obj, field string) string {
-	if isIdent(field) {
+	if ident.Is(field) {
 		return obj + "." + field
 	}
-	return obj + "[" + quote(field) + "]"
+	return obj + "[" + lit.Quote(field) + "]"
 }
 
 func (c *gen) cat(b, cc int) string {
@@ -202,7 +206,7 @@ func (c *gen) cat(b, cc int) string {
 }
 
 func (c *gen) uv(i int) string {
-	if i >= 0 && i < len(c.p.UVName) && c.p.UVName[i] != "" && isIdent(c.p.UVName[i]) {
+	if i >= 0 && i < len(c.p.UVName) && c.p.UVName[i] != "" && ident.Is(c.p.UVName[i]) {
 		return c.p.UVName[i]
 	}
 	return "u" + strconv.Itoa(i)

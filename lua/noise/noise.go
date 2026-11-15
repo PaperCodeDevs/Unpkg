@@ -1,11 +1,11 @@
-package lua
+package noise
 
 import (
 	"github.com/PaperCodeDevs/Unpkg/op"
 	"github.com/PaperCodeDevs/Unpkg/parse"
 )
 
-func skipIns(d *parse.Dump, p *parse.Proto, in parse.Ins, pc int) bool {
+func Skip(d *parse.Dump, p *parse.Proto, in parse.Ins, pc int) bool {
 	if p == nil {
 		return true
 	}
@@ -122,7 +122,7 @@ func legal(d *parse.Dump, p *parse.Proto, in parse.Ins, code byte, pc int) bool 
 	}
 }
 
-func cmpOK(p *parse.Proto, in parse.Ins, code byte) bool {
+func CmpOK(p *parse.Proto, in parse.Ins, code byte) bool {
 	if p == nil {
 		return false
 	}

@@ -1,8 +1,10 @@
-package lua
+package decomp
 
 import (
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/lua/noise"
+	"github.com/PaperCodeDevs/Unpkg/lua/scan"
 	"github.com/PaperCodeDevs/Unpkg/op"
 )
 
@@ -43,10 +45,10 @@ func (c *gen) tryForIn(pc, to int) int {
 	}
 	iterl := -1
 	for i := iterPC + 1; i < to; i++ {
-		if skipIns(c.d, c.p, c.p.Ins[i], i) {
+		if noise.Skip(c.d, c.p, c.p.Ins[i], i) {
 			continue
 		}
-		if !isIterL(c.opAt(i)) {
+		if !scan.IsIterL(c.opAt(i)) {
 			continue
 		}
 		if c.dest(i) <= iterPC+1 {
