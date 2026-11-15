@@ -12,7 +12,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, "usage: ljdump <file-or-dir> [out-dir]\n")
+		fmt.Fprintf(os.Stderr, "usage: decompile <file-or-dir> [out-dir]\n")
 		os.Exit(2)
 	}
 	in := os.Args[1]
