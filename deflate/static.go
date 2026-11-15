@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 type ct struct {
 	freq uint16

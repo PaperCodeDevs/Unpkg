@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) putByte(c byte) {
 	if s.pendingN >= len(s.pendingBuf) {

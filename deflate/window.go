@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) readBuf(dst []byte) uint32 {
 	n := uint32(len(dst))

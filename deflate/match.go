@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) longestMatch(curMatch uint32) uint32 {
 	chainLength := s.maxChain

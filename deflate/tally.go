@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) initBlock() {
 	for n := 0; n < lCodes; n++ {

@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) scanTree(tree []ct, maxCode int) {
 	prevlen := -1

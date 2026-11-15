@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) smaller(tree []ct, n, m int) bool {
 	return tree[n].freq < tree[m].freq ||

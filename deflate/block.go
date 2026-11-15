@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) storedBlock(buf []byte, storedLen uint32, last bool) {
 	flag := storedBlock << 1

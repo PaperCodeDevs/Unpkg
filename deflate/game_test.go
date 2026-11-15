@@ -1,10 +1,10 @@
-package zdeflate_test
+package deflate_test
 
 import (
 	"testing"
 	"time"
 
-	"github.com/PaperCodeDevs/Unpkg/zdeflate"
+	"github.com/PaperCodeDevs/Unpkg/deflate"
 )
 
 func TestGameFamilyMembers(t *testing.T) {
@@ -50,7 +50,7 @@ func TestSpeed1MiB(t *testing.T) {
 		src[i] = byte(i * 3)
 	}
 	start := time.Now()
-	got := zdeflate.Compress(src)
+	got := deflate.Compress(src)
 	d := time.Since(start)
 	if len(got) == 0 {
 		t.Fatal("empty")

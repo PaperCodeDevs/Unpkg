@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 func (s *dstate) deflateSlow(flush int) {
 	for {

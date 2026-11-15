@@ -1,4 +1,4 @@
-package zdeflate
+package deflate
 
 import (
 	"bytes"

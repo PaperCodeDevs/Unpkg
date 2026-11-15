@@ -1,4 +1,4 @@
-package zdeflate_test
+package deflate_test
 
 import (
 	"bytes"
@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/PaperCodeDevs/Unpkg/deflate"
 	"github.com/PaperCodeDevs/Unpkg/pkg"
-	"github.com/PaperCodeDevs/Unpkg/zdeflate"
 )
 
 var ugcZipKeys = pkg.ZipKeys{K0: 0x1f85d854, K1: 0xdbaf3374, K2: 0xc4d7be09}
@@ -115,7 +115,7 @@ func parseGameZip(path string, raw []byte) []gameMem {
 			continue
 		}
 		comp := append([]byte(nil), dec[12:]...)
-		if spawnEnc10(crc, dec[:10]) && !bytes.Equal(zdeflate.Compress(plain), comp) {
+		if spawnEnc10(crc, dec[:10]) && !bytes.Equal(deflate.Compress(plain), comp) {
 			continue
 		}
 		out = append(out, gameMem{
@@ -173,7 +173,7 @@ func spawnEnc10(crc uint32, got []byte) bool {
 }
 
 func recompressOK(m gameMem) bool {
-	got := zdeflate.Compress(m.Plain)
+	got := deflate.Compress(m.Plain)
 	if len(got) != len(m.Comp) {
 		return false
 	}
