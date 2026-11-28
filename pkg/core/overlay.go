@@ -25,10 +25,14 @@ func OpenOverlay(base, patch *Pkg) (*Reader, error) {
 	if err != nil {
 		return nil, err
 	}
+	return overlayReaders(br, pr), nil
+}
+
+func overlayReaders(br, pr *Reader) *Reader {
 	r := &Reader{over: &overlayPair{base: br, patch: pr}, bases: map[string]string{}, lower: map[string]string{}}
 	mergeBases(r, br)
 	mergeBases(r, pr)
-	return r, nil
+	return r
 }
 
 func mergeBases(dst, src *Reader) {

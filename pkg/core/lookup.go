@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 
@@ -11,6 +12,8 @@ import (
 
 type Reader struct {
 	data       []byte
+	src        io.ReaderAt
+	srcOff     int64
 	idx        *index.Table
 	launcher   *index.Launcher
 	over       *overlayPair
@@ -36,14 +39,8 @@ func OpenReader(p *Pkg) (*Reader, error) {
 	if err == nil {
 		sum := idx.CompAt[len(idx.CompAt)-1]
 		if sum == uint64(len(p.Data)) {
-			r := &Reader{data: p.Data, idx: idx, cache: map[int][]byte{}, lower: map[string]string{}}
-			for n := range idx.ByName {
-				k := strings.ToLower(n)
-				if _, ok := r.lower[k]; !ok {
-					r.lower[k] = n
-				}
-			}
-			r.initBases()
+			r := newIndexReader(idx)
+			r.data = p.Data
 			return r, nil
 		}
 	}
@@ -270,10 +267,18 @@ func (r *Reader) decodeBlock(i int) ([]byte, error) {
 	}
 	cs := r.idx.CompAt[i]
 	ce := cs + uint64(st.Comp)
-	if ce > uint64(len(r.data)) {
-		return nil, fmt.Errorf("comp slice %d", i)
+	var raw []byte
+	if r.src != nil {
+		raw = make([]byte, st.Comp)
+		if _, err := r.src.ReadAt(raw, r.srcOff+int64(cs)); err != nil {
+			return nil, fmt.Errorf("comp block %d: %w", i, err)
+		}
+	} else {
+		if ce > uint64(len(r.data)) {
+			return nil, fmt.Errorf("comp slice %d", i)
+		}
+		raw = r.data[cs:ce]
 	}
-	raw := r.data[cs:ce]
 	var plain []byte
 	var err error
 	if st.Comp == st.Uncomp {
