@@ -16,6 +16,7 @@ const (
 
 type BlockMesh struct {
 	Pos []float32
+	Nrm []float32
 	UV  []float32
 	Idx []uint32
 }
@@ -47,7 +48,7 @@ func ParseBlockMesh(b []byte) (*BlockMesh, error) {
 	if dn != nvert || nslot != meshSlots {
 		return nil, fmt.Errorf("blockmesh decl %d/%d", dn, nslot)
 	}
-	posOff, uvOff := meshSlotOffsets(b[idxEnd+8 : idxEnd+8+meshSlots*4])
+	posOff, nrmOff, uvOff := meshSlotOffsets(b[idxEnd+8 : idxEnd+8+meshSlots*4])
 	if posOff < 0 {
 		return nil, fmt.Errorf("blockmesh no pos")
 	}
@@ -57,7 +58,7 @@ func ParseBlockMesh(b []byte) (*BlockMesh, error) {
 		return nil, fmt.Errorf("blockmesh vb %d", vbBytes)
 	}
 	stride := vbBytes / nvert
-	if posOff+12 > stride || (uvOff >= 0 && uvOff+8 > stride) {
+	if posOff+12 > stride || (nrmOff >= 0 && nrmOff+12 > stride) || (uvOff >= 0 && uvOff+8 > stride) {
 		return nil, fmt.Errorf("blockmesh stride %d", stride)
 	}
 	idx, err := readMeshIndex(b[ibStart:idxEnd], ss, nidx)
@@ -65,22 +66,32 @@ func ParseBlockMesh(b []byte) (*BlockMesh, error) {
 		return nil, err
 	}
 	pos := make([]float32, nvert*3)
+	var nrm []float32
+	if nrmOff >= 0 {
+		nrm = make([]float32, nvert*3)
+	}
 	uv := make([]float32, nvert*2)
 	for i := 0; i < nvert; i++ {
 		o := vb + i*stride
 		pos[i*3] = f32le(b, o+posOff) / meshUnit
 		pos[i*3+1] = f32le(b, o+posOff+4) / meshUnit
 		pos[i*3+2] = f32le(b, o+posOff+8) / meshUnit
+		if nrmOff >= 0 {
+			nx, ny, nz := normVec3(f32le(b, o+nrmOff), f32le(b, o+nrmOff+4), f32le(b, o+nrmOff+8))
+			nrm[i*3] = nx
+			nrm[i*3+1] = ny
+			nrm[i*3+2] = nz
+		}
 		if uvOff >= 0 {
 			uv[i*2] = f32le(b, o+uvOff)
 			uv[i*2+1] = f32le(b, o+uvOff+4)
 		}
 	}
-	return &BlockMesh{Pos: pos, UV: uv, Idx: idx}, nil
+	return &BlockMesh{Pos: pos, Nrm: nrm, UV: uv, Idx: idx}, nil
 }
 
-func meshSlotOffsets(decl []byte) (posOff, uvOff int) {
-	posOff, uvOff = -1, -1
+func meshSlotOffsets(decl []byte) (posOff, nrmOff, uvOff int) {
+	posOff, nrmOff, uvOff = -1, -1, -1
 	for i := 0; i < meshSlots; i++ {
 		e := binary.LittleEndian.Uint32(decl[i*4:])
 		if e == 0 {
@@ -88,16 +99,32 @@ func meshSlotOffsets(decl []byte) (posOff, uvOff int) {
 		}
 		typ := int(e >> 24)
 		off := int((e >> 8) & 0xFFFF)
-		if typ == meshTypePos && posOff < 0 {
-			posOff = off
+		if typ == meshTypePos {
+			if posOff < 0 {
+				posOff = off
+			} else if nrmOff < 0 {
+				nrmOff = off
+			}
 		}
 		if typ == meshTypeUV && uvOff < 0 {
 			uvOff = off
 		}
 	}
-	return posOff, uvOff
+	return posOff, nrmOff, uvOff
 }
 
 func f32le(b []byte, o int) float32 {
 	return math.Float32frombits(binary.LittleEndian.Uint32(b[o:]))
+}
+
+func normVec3(x, y, z float32) (float32, float32, float32) {
+	l := math.Sqrt(float64(x)*float64(x) + float64(y)*float64(y) + float64(z)*float64(z))
+	if math.IsNaN(l) || math.IsInf(l, 0) || l <= 1e-12 {
+		return 0, 0, 0
+	}
+	if math.Abs(l-1) <= 1e-6 {
+		return x, y, z
+	}
+	inv := float32(1 / l)
+	return x * inv, y * inv, z * inv
 }

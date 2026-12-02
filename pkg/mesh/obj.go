@@ -6,13 +6,18 @@ import (
 	"strings"
 )
 
+type objCorner struct{ vi, ti, ni int }
+
 func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 	lines := strings.Split(string(raw), "\n")
 	var vs [][3]float32
 	var vts [][2]float32
+	var vns [][3]float32
 	var pos []float32
+	var nrm []float32
 	var uv []float32
 	var idx []uint32
+	hasNrm := false
 	for _, ln := range lines {
 		ln = strings.TrimSpace(strings.TrimRight(ln, "\r"))
 		if ln == "" || ln[0] == '#' {
@@ -54,14 +59,26 @@ func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 				}
 			}
 			vts = append(vts, [2]float32{u, v})
+		case "vn":
+			if len(fs) < 4 {
+				continue
+			}
+			if len(vns) >= meshMaxVert {
+				return nil, fmt.Errorf("obj vns")
+			}
+			x, y, z, err := threeFloat(fs)
+			if err != nil {
+				return nil, err
+			}
+			x, y, z = normVec3(x, y, z)
+			vns = append(vns, [3]float32{x, y, z})
 		case "f":
 			if len(fs) < 4 {
 				continue
 			}
-			type corner struct{ vi, ti int }
-			cs := make([]corner, 0, len(fs)-1)
+			cs := make([]objCorner, 0, len(fs)-1)
 			for _, tok := range fs[1:] {
-				c, err := parseCorner(tok, len(vs), len(vts))
+				c, err := parseCorner(tok, len(vs), len(vts), len(vns))
 				if err != nil {
 					return nil, err
 				}
@@ -74,10 +91,18 @@ func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 				if len(idx)+3 > meshMaxIdx {
 					return nil, fmt.Errorf("obj idx")
 				}
-				tri := [3]corner{cs[0], cs[i], cs[i+1]}
+				tri := [3]objCorner{cs[0], cs[i], cs[i+1]}
+				fn := triNormal(vs[tri[0].vi], vs[tri[1].vi], vs[tri[2].vi])
 				for _, c := range tri {
 					p := vs[c.vi]
 					pos = append(pos, p[0], p[1], p[2])
+					if c.ni >= 0 && c.ni < len(vns) {
+						n := vns[c.ni]
+						nrm = append(nrm, n[0], n[1], n[2])
+						hasNrm = true
+					} else {
+						nrm = append(nrm, fn[0], fn[1], fn[2])
+					}
 					if c.ti >= 0 && c.ti < len(vts) {
 						uv = append(uv, vts[c.ti][0], vts[c.ti][1])
 					} else {
@@ -91,7 +116,17 @@ func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 	if len(pos) < 9 || len(idx) < 3 {
 		return nil, fmt.Errorf("obj empty")
 	}
-	return &BlockMesh{Pos: pos, UV: uv, Idx: idx}, nil
+	if !hasNrm {
+		nrm = nil
+	}
+	return &BlockMesh{Pos: pos, Nrm: nrm, UV: uv, Idx: idx}, nil
+}
+
+func triNormal(a, b, c [3]float32) [3]float32 {
+	ux, uy, uz := b[0]-a[0], b[1]-a[1], b[2]-a[2]
+	vx, vy, vz := c[0]-a[0], c[1]-a[1], c[2]-a[2]
+	nx, ny, nz := normVec3(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx)
+	return [3]float32{nx, ny, nz}
 }
 
 func threeFloat(fs []string) (float32, float32, float32, error) {
@@ -115,9 +150,8 @@ func parseF32(s string) (float32, error) {
 	return float32(f), err
 }
 
-func parseCorner(tok string, nv, nt int) (struct{ vi, ti int }, error) {
-	var z struct{ vi, ti int }
-	z.ti = -1
+func parseCorner(tok string, nv, nt, nn int) (objCorner, error) {
+	z := objCorner{ti: -1, ni: -1}
 	parts := strings.Split(tok, "/")
 	vi, err := strconv.Atoi(parts[0])
 	if err != nil {
@@ -133,6 +167,13 @@ func parseCorner(tok string, nv, nt int) (struct{ vi, ti int }, error) {
 			return z, err
 		}
 		z.ti = objIndex(ti, nt)
+	}
+	if len(parts) > 2 && parts[2] != "" {
+		ni, err := strconv.Atoi(parts[2])
+		if err != nil {
+			return z, err
+		}
+		z.ni = objIndex(ni, nn)
 	}
 	return z, nil
 }

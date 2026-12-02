@@ -17,6 +17,7 @@ func FixPlantY(m *BlockMesh) {
 		for i := 1; i < len(m.Pos); i += 3 {
 			m.Pos[i] = -m.Pos[i]
 		}
+		flipNrmY(m)
 		minY, maxY = -maxY, -minY
 	}
 	cy := (minY + maxY) / 2
@@ -25,6 +26,7 @@ func FixPlantY(m *BlockMesh) {
 		for i := 1; i < len(m.Pos); i += 3 {
 			m.Pos[i] = sum - m.Pos[i]
 		}
+		flipNrmY(m)
 		minY, maxY = sum-maxY, sum-minY
 	}
 	if minY < -0.01 || minY > 0.12 {
@@ -32,6 +34,15 @@ func FixPlantY(m *BlockMesh) {
 		for i := 1; i < len(m.Pos); i += 3 {
 			m.Pos[i] += dy
 		}
+	}
+}
+
+func flipNrmY(m *BlockMesh) {
+	if len(m.Nrm) != len(m.Pos) {
+		return
+	}
+	for i := 1; i < len(m.Nrm); i += 3 {
+		m.Nrm[i] = -m.Nrm[i]
 	}
 }
 

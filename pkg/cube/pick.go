@@ -188,25 +188,43 @@ func Faces(have map[string]string, tex1, tex2, typ string) [6]string {
 	top := pickTex(have, stem+"_top", stem+"_up", exact, stem)
 	bot := pickTex(have, stem+"_bottom", stem+"_down", exact, stem)
 	side := pickTex(have, stem+"_side", stem+"_normal", exact, stem)
-	if shape.NormalizeType(typ) == "grass" {
-		if t := pickTex(have, "grass_top", "grasstop", stem+"_top"); t != "" {
+	normTyp := shape.NormalizeType(typ)
+	switch normTyp {
+	case "grass":
+		if t := pickTex(have, stem+"_top", "grass_top", "grasstop"); t != "" {
 			top = t
 		}
-		if s := pickTex(have, "grass_side", "grass_normal", stem+"_side"); s != "" {
+		if s := pickTex(have, stem+"_side", stem+"_normal", "grass_side", "grass_normal"); s != "" {
 			side = s
 		}
-		if d := pickTex(have, "dirt", "soil", "grass_bottom", stem+"_bottom"); d != "" {
+		if stem != "grass" {
+			if d := pickTex(have, stem+"_bottom", "dirt", "soil", "grass_bottom"); d != "" {
+				bot = d
+			}
+		} else if d := pickTex(have, "dirt", "soil", "grass_bottom"); d != "" {
 			bot = d
+		}
+	case "glass":
+		if stem != "" && stem != "glass" {
+			if top == "" {
+				top = pickTex(have, exact, stem, stem+"_top", stem+"_side", stem+"_edge")
+			}
+			if bot == "" {
+				bot = pickTex(have, exact, stem, stem+"_bottom", stem+"_top", stem+"_side", stem+"_edge")
+			}
+			if side == "" {
+				side = pickTex(have, exact, stem, stem+"_side", stem+"_edge", stem+"_top")
+			}
 		}
 	}
 	if t2 != "" && t2 != "-" && t2 != key {
 		alt := pickTex(have, t2, Stem(t2)+"_side", Stem(t2))
-		if alt != "" && (side == "" || side == top) {
+		if alt != "" && !junkVariant(alt) && (side == "" || side == top) {
 			side = alt
 		}
 	}
 	if bot == "" || bot == top {
-		if strings.Contains(stem, "grass") {
+		if stem == "grass" || strings.HasSuffix(stem, "grass") || normTyp == "grass" {
 			if d := pickTex(have, "dirt"); d != "" {
 				bot = d
 			}
