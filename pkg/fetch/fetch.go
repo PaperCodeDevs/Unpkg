@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -35,10 +36,18 @@ func (s State) Find(kind string) (LocalState, bool) {
 }
 
 func abs(root, rel string) string {
-	if rel == "" || filepath.IsAbs(rel) {
-		return rel
+	if rel == "" {
+		return ""
 	}
-	return filepath.Join(root, rel)
+	if !filepath.IsAbs(rel) {
+		rel = filepath.Join(root, filepath.FromSlash(rel))
+	}
+	rel = filepath.Clean(rel)
+	r, err := filepath.Rel(root, rel)
+	if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	return rel
 }
 
 func Load(root string) (State, error) {
@@ -53,11 +62,26 @@ func Load(root string) (State, error) {
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return State{}, err
 	}
-	for i := range s.Entries {
-		s.Entries[i].Base = abs(root, s.Entries[i].Base)
-		s.Entries[i].Patch = abs(root, s.Entries[i].Patch)
+	ok := s.Entries[:0]
+	for _, e := range s.Entries {
+		if !knownKind(e.Type) {
+			continue
+		}
+		e.Base = abs(root, e.Base)
+		e.Patch = abs(root, e.Patch)
+		ok = append(ok, e)
 	}
+	s.Entries = ok
 	return s, nil
+}
+
+func knownKind(t string) bool {
+	for _, k := range Kinds {
+		if k.Type == t {
+			return true
+		}
+	}
+	return false
 }
 
 func rel(root, p string) string {
@@ -162,20 +186,30 @@ func hasType(ls []Local, t string) bool {
 func prune(root string, st State) {
 	keep := map[string]bool{}
 	for _, e := range st.Entries {
-		keep[filepath.Clean(e.Base)] = true
-		if e.Patch != "" {
-			keep[filepath.Clean(e.Patch)] = true
+		for _, p := range []string{e.Base, e.Patch} {
+			if a := abs(root, p); a != "" {
+				keep[a] = true
+			}
 		}
 	}
+	seen := map[string]bool{}
 	for _, e := range st.Entries {
 		dir := filepath.Join(root, e.Type)
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
 		ents, err := os.ReadDir(dir)
 		if err != nil {
 			continue
 		}
 		for _, f := range ents {
+			name := strings.ToLower(f.Name())
+			if f.IsDir() || !strings.HasSuffix(name, ".pkg") {
+				continue
+			}
 			p := filepath.Join(dir, f.Name())
-			if f.IsDir() || keep[filepath.Clean(p)] {
+			if keep[filepath.Clean(p)] {
 				continue
 			}
 			os.Remove(p)

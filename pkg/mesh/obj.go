@@ -70,7 +70,7 @@ func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 			if err != nil {
 				return nil, err
 			}
-			x, y, z = normVec3(x, y, z)
+			x, y, z = NormVec3(x, y, z)
 			vns = append(vns, [3]float32{x, y, z})
 		case "f":
 			if len(fs) < 4 {
@@ -92,7 +92,7 @@ func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 					return nil, fmt.Errorf("obj idx")
 				}
 				tri := [3]objCorner{cs[0], cs[i], cs[i+1]}
-				fn := triNormal(vs[tri[0].vi], vs[tri[1].vi], vs[tri[2].vi])
+				fn := TriNormal(vs[tri[0].vi], vs[tri[1].vi], vs[tri[2].vi])
 				for _, c := range tri {
 					p := vs[c.vi]
 					pos = append(pos, p[0], p[1], p[2])
@@ -122,10 +122,10 @@ func ParseObjMesh(raw []byte) (*BlockMesh, error) {
 	return &BlockMesh{Pos: pos, Nrm: nrm, UV: uv, Idx: idx}, nil
 }
 
-func triNormal(a, b, c [3]float32) [3]float32 {
+func TriNormal(a, b, c [3]float32) [3]float32 {
 	ux, uy, uz := b[0]-a[0], b[1]-a[1], b[2]-a[2]
 	vx, vy, vz := c[0]-a[0], c[1]-a[1], c[2]-a[2]
-	nx, ny, nz := normVec3(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx)
+	nx, ny, nz := NormVec3(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx)
 	return [3]float32{nx, ny, nz}
 }
 

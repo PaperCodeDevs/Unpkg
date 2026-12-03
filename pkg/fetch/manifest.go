@@ -44,8 +44,31 @@ type checkResp struct {
 	} `json:"data"`
 }
 
-func httpClient() *http.Client {
-	return &http.Client{Timeout: TimeoutSecs * time.Second}
+func isMini1Host(h string) bool {
+	h = strings.ToLower(h)
+	return h == "mini1.cn" || strings.HasSuffix(h, ".mini1.cn")
+}
+
+func sameHostRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= MaxRedirect {
+		return fmt.Errorf("重定向超过 %d 次", MaxRedirect)
+	}
+	if !validURL(req.URL.String()) {
+		return fmt.Errorf("重定向到非法地址 %s", req.URL.Redacted())
+	}
+	return nil
+}
+
+func httpClient(c *http.Client) *http.Client {
+	out := &http.Client{Timeout: TimeoutSecs * time.Second}
+	if c != nil {
+		*out = *c
+		if out.Timeout == 0 {
+			out.Timeout = TimeoutSecs * time.Second
+		}
+	}
+	out.CheckRedirect = sameHostRedirect
+	return out
 }
 
 func validMD5(s string) bool {
@@ -63,14 +86,16 @@ func validMD5(s string) bool {
 
 func validURL(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
+	if err != nil || u.Host == "" || u.User != nil {
 		return false
 	}
-	if u.Scheme != "https" && u.Scheme != "http" {
+	if u.Scheme != "https" {
 		return false
 	}
-	h := strings.ToLower(u.Hostname())
-	return h == "mini1.cn" || strings.HasSuffix(h, ".mini1.cn")
+	if p := u.Port(); p != "" && p != "443" {
+		return false
+	}
+	return isMini1Host(u.Hostname())
 }
 
 func sanitize(f *PkgFile) error {
@@ -78,7 +103,7 @@ func sanitize(f *PkgFile) error {
 	if !validMD5(f.MD5) {
 		return fmt.Errorf("非法 md5")
 	}
-	if f.Size <= 0 || f.Size > 4<<30 {
+	if f.Size <= 0 || f.Size > MaxPkgSize {
 		return fmt.Errorf("非法大小 %d", f.Size)
 	}
 	if f.Ver <= 0 || f.Ver > 1<<40 || f.Pre < 0 || f.Pre > 1<<40 {
@@ -91,9 +116,11 @@ func sanitize(f *PkgFile) error {
 }
 
 func Fetch(ctx context.Context, client *http.Client, base string) ([]Entry, error) {
-	if client == nil {
-		client = httpClient()
+	key := tokenKey()
+	if key == "" {
+		return nil, fmt.Errorf("缺少 %s", keyEnv)
 	}
+	client = httpClient(client)
 	if base == "" {
 		base = DefaultAPIBase
 	}
@@ -114,7 +141,11 @@ func Fetch(ctx context.Context, client *http.Client, base string) ([]Entry, erro
 		"pkgs":       base64.StdEncoding.EncodeToString(raw),
 		"uin":        "0",
 	}
-	params["token"] = sign(params)
+	tok, err := sign(params, key)
+	if err != nil {
+		return nil, err
+	}
+	params["token"] = tok
 	q := url.Values{}
 	for k, v := range params {
 		q.Set(k, v)

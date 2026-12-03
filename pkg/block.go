@@ -22,6 +22,7 @@ type (
 	BlockTexResult = block.BlockTexResult
 	BlockTexOpt    = block.BlockTexOpt
 	BlockMesh      = mesh.BlockMesh
+	MeshSource     = mesh.Source
 )
 
 var (
@@ -60,13 +61,11 @@ var (
 )
 
 var (
-	ParseBlockMesh   = mesh.ParseBlockMesh
-	FixPlantY        = mesh.FixPlantY
-	ScaleMeshY       = mesh.ScaleMeshY
-	MeshHeight       = mesh.MeshHeight
-	LoadMeshLogPaths = mesh.LoadMeshLogPaths
-	ResolveMeshLog   = mesh.ResolveMeshLog
-	PkgMeshName      = mesh.PkgMeshName
-	ParseMeshFile    = mesh.ParseMeshFile
-	ParseObjMesh     = mesh.ParseObjMesh
+	ParseBlockMesh = mesh.ParseBlockMesh
+	FixPlantY      = mesh.FixPlantY
+	ScaleMeshY     = mesh.ScaleMeshY
+	MeshHeight     = mesh.MeshHeight
+	NewMeshFinder  = mesh.NewFinder
+	ParseMeshFile  = mesh.ParseMeshFile
+	ParseObjMesh   = mesh.ParseObjMesh
 )

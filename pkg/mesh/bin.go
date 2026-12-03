@@ -77,7 +77,7 @@ func ParseBlockMesh(b []byte) (*BlockMesh, error) {
 		pos[i*3+1] = f32le(b, o+posOff+4) / meshUnit
 		pos[i*3+2] = f32le(b, o+posOff+8) / meshUnit
 		if nrmOff >= 0 {
-			nx, ny, nz := normVec3(f32le(b, o+nrmOff), f32le(b, o+nrmOff+4), f32le(b, o+nrmOff+8))
+			nx, ny, nz := NormVec3(f32le(b, o+nrmOff), f32le(b, o+nrmOff+4), f32le(b, o+nrmOff+8))
 			nrm[i*3] = nx
 			nrm[i*3+1] = ny
 			nrm[i*3+2] = nz
@@ -117,7 +117,7 @@ func f32le(b []byte, o int) float32 {
 	return math.Float32frombits(binary.LittleEndian.Uint32(b[o:]))
 }
 
-func normVec3(x, y, z float32) (float32, float32, float32) {
+func NormVec3(x, y, z float32) (float32, float32, float32) {
 	l := math.Sqrt(float64(x)*float64(x) + float64(y)*float64(y) + float64(z)*float64(z))
 	if math.IsNaN(l) || math.IsInf(l, 0) || l <= 1e-12 {
 		return 0, 0, 0

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -84,15 +85,19 @@ func verified(path string, f PkgFile) bool {
 	return err == nil && got == f.MD5
 }
 
-func download(ctx context.Context, client *http.Client, f PkgFile, dest string) error {
+func partFile(dest string) (*os.File, error) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return err
+		return nil, err
 	}
-	tmp := dest + ".part"
-	out, err := os.Create(tmp)
+	return os.CreateTemp(filepath.Dir(dest), filepath.Base(dest)+".*.part")
+}
+
+func download(ctx context.Context, client *http.Client, f PkgFile, dest string) error {
+	out, err := partFile(dest)
 	if err != nil {
 		return err
 	}
+	tmp := out.Name()
 	ok := false
 	defer func() {
 		out.Close()
@@ -113,9 +118,12 @@ func download(ctx context.Context, client *http.Client, f PkgFile, dest string) 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s http %d", filepath.Base(dest), resp.StatusCode)
 	}
+	if resp.ContentLength > f.Size {
+		return fmt.Errorf("%s content-length %d > %d", filepath.Base(dest), resp.ContentLength, f.Size)
+	}
 	h := md5.New()
 	buf := make([]byte, chunkSize)
-	n, err := io.CopyBuffer(io.MultiWriter(out, h), resp.Body, buf)
+	n, err := io.CopyBuffer(io.MultiWriter(out, h), io.LimitReader(resp.Body, f.Size+1), buf)
 	if err != nil {
 		return err
 	}
@@ -153,22 +161,19 @@ func seedFrom(dirs []string, kind string, f PkgFile) string {
 }
 
 func adopt(src, dest string, f PkgFile) error {
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return err
-	}
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	tmp := dest + ".part"
-	out, err := os.Create(tmp)
+	out, err := partFile(dest)
 	if err != nil {
 		return err
 	}
+	tmp := out.Name()
 	h := md5.New()
 	buf := make([]byte, chunkSize)
-	_, err = io.CopyBuffer(io.MultiWriter(out, h), in, buf)
+	_, err = io.CopyBuffer(io.MultiWriter(out, h), io.LimitReader(in, f.Size+1), buf)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
@@ -184,9 +189,7 @@ func adopt(src, dest string, f PkgFile) error {
 }
 
 func Ensure(ctx context.Context, client *http.Client, root string, entries []Entry, seedDirs []string) ([]Local, error) {
-	if client == nil {
-		client = httpClient()
-	}
+	client = httpClient(client)
 	if root == "" {
 		root = CacheDir()
 	}
@@ -238,8 +241,12 @@ func Ensure(ctx context.Context, client *http.Client, root string, entries []Ent
 	}
 	wg.Wait()
 	close(errs)
-	if err := <-errs; err != nil {
-		return nil, err
+	var all []error
+	for err := range errs {
+		all = append(all, err)
+	}
+	if len(all) > 0 {
+		return nil, errors.Join(all...)
 	}
 	return out, nil
 }
