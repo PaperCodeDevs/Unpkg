@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -45,6 +46,48 @@ type checkResp struct {
 
 func httpClient() *http.Client {
 	return &http.Client{Timeout: TimeoutSecs * time.Second}
+}
+
+func validMD5(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+func validURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return h == "mini1.cn" || strings.HasSuffix(h, ".mini1.cn")
+}
+
+func sanitize(f *PkgFile) error {
+	f.MD5 = strings.ToLower(strings.TrimSpace(f.MD5))
+	if !validMD5(f.MD5) {
+		return fmt.Errorf("非法 md5")
+	}
+	if f.Size <= 0 || f.Size > 4<<30 {
+		return fmt.Errorf("非法大小 %d", f.Size)
+	}
+	if f.Ver <= 0 || f.Ver > 1<<40 || f.Pre < 0 || f.Pre > 1<<40 {
+		return fmt.Errorf("非法版本 %d/%d", f.Ver, f.Pre)
+	}
+	if !validURL(f.URL) {
+		return fmt.Errorf("非法 url")
+	}
+	return nil
 }
 
 func Fetch(ctx context.Context, client *http.Client, base string) ([]Entry, error) {
@@ -110,6 +153,14 @@ func Fetch(ctx context.Context, client *http.Client, base string) ([]Entry, erro
 		if k.Patch && e.Patch != nil {
 			ent.Patch = *e.Patch
 			ent.Patch.Patch = true
+		}
+		if err := sanitize(&ent.Base); err != nil {
+			return nil, fmt.Errorf("%s 主包: %w", k.Type, err)
+		}
+		if ent.Patch.URL != "" {
+			if err := sanitize(&ent.Patch); err != nil {
+				return nil, fmt.Errorf("%s patch: %w", k.Type, err)
+			}
 		}
 		entries = append(entries, ent)
 	}
