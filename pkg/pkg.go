@@ -40,4 +40,7 @@ var (
 	DefaultCoreResPkgs     = discover.DefaultCoreResPkgs
 	DefaultAssetPkgDir     = discover.DefaultAssetPkgDir
 	ListAssetPkgs          = discover.ListAssetPkgs
+	ResolvePkgPath         = discover.ResolvePath
+	ResolvePkgPair         = discover.Resolve
+	PkgCacheRoot           = discover.CacheRoot
 )

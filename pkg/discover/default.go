@@ -7,27 +7,7 @@ import (
 )
 
 func DefaultGameScriptPkgs() []string {
-	appdata := os.Getenv("APPDATA")
-	if appdata == "" {
-		return nil
-	}
-	candidates := []string{
-		filepath.Join(appdata, "miniworddata110", "pkg_assets"),
-		filepath.Join(appdata, "miniworddata121", "pkg_assets"),
-	}
-	for _, dir := range candidates {
-		var out []string
-		for _, name := range []string{"game_script.pkg", "patch_game_script.pkg"} {
-			p := filepath.Join(dir, name)
-			if _, err := os.Stat(p); err == nil {
-				out = append(out, p)
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
-	}
-	return nil
+	return pair("game_script")
 }
 
 func DefaultAppDataRoot() string {
@@ -45,38 +25,19 @@ func DefaultAppDataRoot() string {
 }
 
 func DefaultCommonResPkgs() []string {
-	return defaultResPkgs("common_res.pkg", "patch_common_res.pkg")
+	return pair("common_res")
 }
 
 func DefaultCoreResPkgs() []string {
-	return defaultResPkgs("core_res.pkg", "patch_core_res.pkg")
-}
-
-func defaultResPkgs(names ...string) []string {
-	appdata := os.Getenv("APPDATA")
-	if appdata == "" {
-		return nil
-	}
-	candidates := []string{
-		filepath.Join(appdata, "miniworddata110", "pkg_assets"),
-		filepath.Join(appdata, "miniworddata121", "pkg_assets"),
-	}
-	for _, dir := range candidates {
-		var out []string
-		for _, name := range names {
-			p := filepath.Join(dir, name)
-			if _, err := os.Stat(p); err == nil {
-				out = append(out, p)
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
-	}
-	return nil
+	return pair("core_res")
 }
 
 func DefaultAssetPkgDir() string {
+	if root := CacheRoot(); root != "" {
+		if ents, err := os.ReadDir(root); err == nil && len(ents) > 0 {
+			return root
+		}
+	}
 	appdata := os.Getenv("APPDATA")
 	if appdata == "" {
 		return ""
@@ -91,24 +52,43 @@ func DefaultAssetPkgDir() string {
 }
 
 func ListAssetPkgs() []string {
-	dir := DefaultAssetPkgDir()
-	if dir == "" {
-		return nil
-	}
-	ents, err := os.ReadDir(dir)
-	if err != nil {
-		return nil
-	}
 	var out []string
-	for _, e := range ents {
-		if e.IsDir() {
+	seen := map[string]bool{}
+	dirs := []string{DefaultAssetPkgDir()}
+	dirs = append(dirs, appDataDirs()...)
+	for _, dir := range dirs {
+		if dir == "" {
 			continue
 		}
-		n := e.Name()
-		if !strings.EqualFold(filepath.Ext(n), ".pkg") {
+		ents, err := os.ReadDir(dir)
+		if err != nil {
 			continue
 		}
-		out = append(out, filepath.Join(dir, n))
+		if len(ents) > 0 && dir == dirs[0] && dir == CacheRoot() {
+			for _, e := range loadCache() {
+				for _, p := range []string{e.Base, e.Patch} {
+					if p != "" && !seen[p] {
+						seen[p] = true
+						out = append(out, p)
+					}
+				}
+			}
+			continue
+		}
+		for _, e := range ents {
+			if e.IsDir() {
+				continue
+			}
+			n := e.Name()
+			if !strings.EqualFold(filepath.Ext(n), ".pkg") {
+				continue
+			}
+			p := filepath.Join(dir, n)
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
 	}
 	return out
 }
