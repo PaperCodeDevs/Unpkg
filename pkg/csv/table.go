@@ -145,7 +145,47 @@ func splitCsvLines(raw []byte) []string {
 	s := string(raw)
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
-	return strings.Split(s, "\n")
+	lines := make([]string, 0, 256)
+	var buf strings.Builder
+	inQuotes := false
+	fieldStart := true
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inQuotes {
+			if c == '"' {
+				if i+1 < len(s) && s[i+1] == '"' {
+					buf.WriteString(`""`)
+					i++
+					continue
+				}
+				inQuotes = false
+			}
+			buf.WriteByte(c)
+			continue
+		}
+		switch c {
+		case '"':
+			if fieldStart {
+				inQuotes = true
+			}
+			buf.WriteByte(c)
+			fieldStart = false
+		case ',':
+			buf.WriteByte(c)
+			fieldStart = true
+		case '\n':
+			lines = append(lines, buf.String())
+			buf.Reset()
+			fieldStart = true
+		default:
+			buf.WriteByte(c)
+			fieldStart = false
+		}
+	}
+	if buf.Len() > 0 {
+		lines = append(lines, buf.String())
+	}
+	return lines
 }
 
 func splitCsvHeader(line string) []string {
