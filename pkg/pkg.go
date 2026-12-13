@@ -24,6 +24,8 @@ var (
 	OpenReader          = core.OpenReader
 	OpenOverlay         = core.OpenOverlay
 	OpenOverlayFiles    = core.OpenOverlayFiles
+	OpenLazy            = core.OpenLazy
+	OpenOverlayLazy     = core.OpenOverlayLazy
 	CsvDefPath          = core.CsvDefPath
 	StatZipFallback     = core.StatZipFallback
 	StatZipFallbackFile = core.StatZipFallbackFile

@@ -145,6 +145,10 @@ func (lx *Launcher) Lookup(data []byte, name string) ([]byte, error) {
 	return append([]byte(nil), data[off:off+size]...), nil
 }
 
+func (lx *Launcher) Engine() bool {
+	return lx != nil && lx.engine
+}
+
 func (lx *Launcher) Names(prefix string) []string {
 	if len(lx.allNames) > 0 {
 		out := make([]string, 0)

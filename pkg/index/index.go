@@ -12,12 +12,25 @@ const (
 	streamRecBytes = 12
 	storRecBytes   = 8
 	UncompOrigin   = 16
+	FlagPacked     = 1
+	FlagRemote     = 2
 )
 
 type AssetRec struct {
 	Off   uint32
 	Size  uint32
 	Flags uint32
+	Hash  [16]byte
+	GUID  [16]byte
+}
+
+// Asset::IsPkgRemoteAsset：flag bit1 表示内容在云端，Hash 即下载 key
+func (r AssetRec) Remote() bool {
+	return r.Flags&FlagRemote != 0
+}
+
+func (r AssetRec) Packed() bool {
+	return r.Flags&FlagPacked != 0
 }
 
 func (r AssetRec) BlockIndex() uint32 {
@@ -79,6 +92,8 @@ func Parse(idx []byte) (*Table, error) {
 			Size:  u32le(idx, b+20),
 			Flags: u32le(idx, b+40),
 		}
+		copy(files[i].Hash[:], idx[b:b+16])
+		copy(files[i].GUID[:], idx[b+24:b+40])
 	}
 	off := endFiles
 	nstream := int(u32le(idx, off))
